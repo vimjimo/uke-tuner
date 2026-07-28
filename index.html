@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>烏克麗麗調音器</title>
+</head>
+<body>
+
+<style>
+  :root {
+    --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #8f8a82;
+    --accent: #1e88c7; --good: #2e9e5b; --warn: #d98032;
+    --line: #e5e1da; --btn: #f4f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #7d8894;
+            --accent: #4aa3d8; --good: #46b878; --warn: #e09550;
+            --line: #2c343c; --btn: #242c34; }
+  }
+  :root[data-theme="dark"] { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #7d8894;
+            --accent: #4aa3d8; --good: #46b878; --warn: #e09550;
+            --line: #2c343c; --btn: #242c34; }
+  :root[data-theme="light"] { --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #8f8a82;
+            --accent: #1e88c7; --good: #2e9e5b; --warn: #d98032;
+            --line: #e5e1da; --btn: #f4f1ec; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Microsoft JhengHei", "Noto Sans TC", -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink);
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px;
+  }
+  main { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { font-size: 22px; letter-spacing: 3px; text-align: center; }
+  h1 small { display: block; font-size: 12px; color: var(--muted); letter-spacing: 1px; margin-top: 4px; font-weight: 400; }
+
+  /* ---- 主顯示面板 ---- */
+  .display {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    padding: 26px 20px 22px; text-align: center;
+    display: flex; flex-direction: column; gap: 14px; align-items: center;
+  }
+  .note-name {
+    font-size: 88px; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; min-height: 92px;
+    transition: color .15s;
+  }
+  .note-name sub { font-size: 30px; font-weight: 600; color: var(--muted); }
+  .status-word { font-size: 17px; font-weight: 700; min-height: 24px; }
+
+  /* ---- 音分刻度尺 ---- */
+  .meter { width: 100%; max-width: 340px; }
+  .scale { position: relative; height: 54px; }
+  .scale .ticks { position: absolute; inset: 0 0 18px 0; }
+  .scale .tick {
+    position: absolute; top: 22%; bottom: 0; width: 1px; background: var(--line);
+    transform: translateX(-.5px);
+  }
+  .scale .tick.mid { top: 0; width: 2px; background: var(--muted); }
+  .scale .zone {
+    position: absolute; top: 0; bottom: 18px; left: 45%; width: 10%;
+    background: color-mix(in srgb, var(--good) 16%, transparent);
+    border-radius: 4px;
+  }
+  .needle {
+    position: absolute; top: -4px; bottom: 14px; width: 4px; border-radius: 2px;
+    background: var(--accent); left: 50%; transform: translateX(-50%);
+    transition: left .12s linear, background .15s;
+  }
+  @media (prefers-reduced-motion: reduce) { .needle { transition: none; } }
+  .scale-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .cents-read { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 20px; }
+
+  /* ---- 弦鈕 ---- */
+  .strings { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .strings button {
+    font-family: inherit; font-size: 17px; font-weight: 800; color: var(--ink);
+    background: var(--btn); border: 2px solid var(--line); border-radius: 14px;
+    padding: 12px 0 8px; cursor: pointer; line-height: 1.2;
+  }
+  .strings button small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+  .strings button.sel { border-color: var(--accent); color: var(--accent); }
+  .strings button.done { border-color: var(--good); color: var(--good); }
+  .strings button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- 開始鈕與提示 ---- */
+  .start {
+    font-family: inherit; font-size: 18px; font-weight: 800; letter-spacing: 4px;
+    background: var(--accent); color: #fff; border: none; border-radius: 16px;
+    padding: 16px; cursor: pointer; width: 100%;
+  }
+  .start:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .start[disabled] { opacity: .45; cursor: default; }
+  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
+  .err {
+    display: none; background: color-mix(in srgb, var(--warn) 14%, transparent);
+    border: 1px solid var(--warn); color: var(--ink);
+    border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.7;
+  }
+  footer { margin-top: 6px; font-size: 11px; color: var(--muted); text-align: center; }
+</style>
+
+<main>
+  <h1>烏克麗麗調音器<small>GCEA 標準調弦 · High-G</small></h1>
+
+  <div class="display">
+    <div class="note-name" id="note">—</div>
+    <div class="status-word" id="status">&nbsp;</div>
+    <div class="meter">
+      <div class="scale">
+        <div class="ticks" id="ticks"></div>
+        <div class="zone"></div>
+        <div class="needle" id="needle"></div>
+      </div>
+      <div class="scale-labels"><span>-50</span><span>太低 ◀</span><span>0</span><span>▶ 太高</span><span>+50</span></div>
+    </div>
+    <div class="cents-read" id="cents">按下方按鈕開始</div>
+  </div>
+
+  <div class="strings" id="strings">
+    <button data-mode="auto" class="sel">自動<small>偵測弦</small></button>
+    <button data-f="392.00" data-n="G4">g<small>392 Hz·第4弦</small></button>
+    <button data-f="261.63" data-n="C4">C<small>262 Hz·第3弦</small></button>
+    <button data-f="329.63" data-n="E4">E<small>330 Hz·第2弦</small></button>
+    <button data-f="440.00" data-n="A4">A<small>440 Hz·第1弦</small></button>
+  </div>
+
+  <button class="start" id="start">開始調音</button>
+  <div class="err" id="err"></div>
+  <p class="hint"><b>聽音調弦</b>：點 g / C / E / A 弦鈕播放標準音，跟著對音。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>聲音只在你的裝置上處理，不會上傳。</p>
+  <footer>SD_Project 工具箱 · 自動偵測模式會鎖定最接近的弦</footer>
+</main>
+
+<script>
+(() => {
+  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const STRINGS = [
+    { label: "g", note: "G4", freq: 392.00 },
+    { label: "C", note: "C4", freq: 261.63 },
+    { label: "E", note: "E4", freq: 329.63 },
+    { label: "A", note: "A4", freq: 440.00 },
+  ];
+  const $ = id => document.getElementById(id);
+  const noteEl = $("note"), statusEl = $("status"), centsEl = $("cents"),
+        needleEl = $("needle"), errEl = $("err"), startBtn = $("start");
+
+  // 刻度線 (每 10 音分一格)
+  const ticks = $("ticks");
+  for (let c = -50; c <= 50; c += 10) {
+    const t = document.createElement("div");
+    t.className = "tick" + (c === 0 ? " mid" : "");
+    t.style.left = (50 + c) + "%";
+    ticks.appendChild(t);
+  }
+
+  // 弦鈕：auto / 指定弦
+  let mode = "auto", lockedTarget = null;
+  let toneCtx = null;
+  function playTone(freq) {
+    toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)();
+    toneCtx.resume();
+    const t0 = toneCtx.currentTime;
+    const gain = toneCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.2);
+    gain.connect(toneCtx.destination);
+    [[1, "triangle", 1], [2, "sine", 0.25]].forEach(([mult, type, vol]) => {
+      const osc = toneCtx.createOscillator();
+      osc.type = type; osc.frequency.value = freq * mult;
+      const g = toneCtx.createGain(); g.gain.value = vol;
+      osc.connect(g); g.connect(gain);
+      osc.start(t0); osc.stop(t0 + 2.3);
+    });
+  }
+  const stringBtns = [...document.querySelectorAll("#strings button")];
+  stringBtns.forEach(btn => btn.addEventListener("click", () => {
+    stringBtns.forEach(b => b.classList.remove("sel"));
+    btn.classList.add("sel");
+    if (btn.dataset.mode === "auto") { mode = "auto"; lockedTarget = null; }
+    else {
+      mode = "manual";
+      lockedTarget = { freq: +btn.dataset.f, note: btn.dataset.n, label: btn.textContent[0] };
+      playTone(lockedTarget.freq);
+    }
+  }));
+
+  // ---- YIN 音高偵測 (CMNDF + 拋物線內插) ----
+  function detectPitch(buf, sr) {
+    const n = buf.length;
+    let rms = 0;
+    for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / n);
+    if (rms < 0.008) return null;              // 音量太小，忽略
+
+    const tauMin = Math.floor(sr / 550);       // 上限 ~550Hz
+    const tauMax = Math.floor(sr / 130);       // 下限 ~130Hz
+    const half = n >> 1;
+    const d = new Float32Array(tauMax + 1);
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+      let sum = 0;
+      for (let i = 0; i < half; i++) {
+        const diff = buf[i] - buf[i + tau];
+        sum += diff * diff;
+      }
+      d[tau] = sum;
+    }
+    // 累積平均正規化
+    const cm = new Float32Array(tauMax + 1);
+    let running = 0;
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+      running += d[tau];
+      cm[tau] = d[tau] * (tau - tauMin + 1) / (running || 1);
+    }
+    // 第一個低於門檻的谷
+    let tauEst = -1;
+    for (let tau = tauMin + 1; tau < tauMax; tau++) {
+      if (cm[tau] < 0.12 && cm[tau] <= cm[tau + 1]) { tauEst = tau; break; }
+    }
+    if (tauEst < 0) {                          // 後備：全域最小值
+      let best = 1e9;
+      for (let tau = tauMin + 1; tau < tauMax; tau++)
+        if (cm[tau] < best) { best = cm[tau]; tauEst = tau; }
+      if (best > 0.3) return null;             // 週期性太弱
+    }
+    // 拋物線內插精修
+    const a = d[tauEst - 1], b = d[tauEst], c = d[tauEst + 1];
+    const denom = a - 2 * b + c;
+    const shift = denom ? 0.5 * (a - c) / denom : 0;
+    return sr / (tauEst + shift);
+  }
+
+  // ---- 顯示更新 ----
+  const history = [];
+  let inTuneFrames = 0;
+  function update(freq) {
+    if (freq === null) {
+      noteEl.textContent = "—"; noteEl.style.color = "";
+      statusEl.textContent = " "; centsEl.textContent = "請撥一根弦…";
+      needleEl.style.left = "50%"; needleEl.style.background = "";
+      inTuneFrames = 0;
+      return;
+    }
+    history.push(freq);
+    if (history.length > 5) history.shift();
+    const f = [...history].sort((x, y) => x - y)[history.length >> 1]; // 中位數平滑
+
+    // 目標弦：手動鎖定或自動取最接近 (以音分距離)
+    const target = mode === "manual" ? lockedTarget
+      : STRINGS.reduce((best, s) =>
+          Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, STRINGS[0]);
+
+    const cents = 1200 * Math.log2(f / target.freq);
+    const shown = Math.max(-50, Math.min(50, cents));
+    needleEl.style.left = (50 + shown) + "%";
+    noteEl.innerHTML = (target.label || target.note[0]) + "<sub>" + target.note + "</sub>";
+    centsEl.textContent = f.toFixed(1) + " Hz　" + (cents >= 0 ? "+" : "") + cents.toFixed(0) + " 音分";
+
+    const good = Math.abs(cents) <= 5;
+    inTuneFrames = good ? inTuneFrames + 1 : 0;
+    const stable = inTuneFrames >= 6;
+    noteEl.style.color = good ? "var(--good)" : (Math.abs(cents) > 25 ? "var(--warn)" : "");
+    needleEl.style.background = good ? "var(--good)" : "";
+    statusEl.textContent = stable ? "✓ 準了！" : good ? "就快準了，穩住" :
+      cents > 0 ? "太高 → 轉鬆一點" : "太低 → 轉緊一點";
+    statusEl.style.color = good ? "var(--good)" : "";
+
+    // 自動模式下，弦鈕亮綠表示這根調好了
+    if (stable && mode === "auto") {
+      const btn = stringBtns.find(b => b.dataset.n === target.note);
+      if (btn) btn.classList.add("done");
+    }
+  }
+
+  // ---- 啟動 ----
+  let running = false;
+  startBtn.addEventListener("click", async () => {
+    if (running) return;
+    errEl.style.display = "none";
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await ctx.resume();                      // iOS 需在手勢中喚醒
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      src.connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+
+      running = true;
+      startBtn.disabled = true;
+      startBtn.textContent = "調音中…（撥弦）";
+      centsEl.textContent = "請撥一根弦…";
+
+      (function loop() {
+        analyser.getFloatTimeDomainData(buf);
+        update(detectPitch(buf, ctx.sampleRate));
+        requestAnimationFrame(loop);
+      })();
+    } catch (e) {
+      errEl.style.display = "block";
+      errEl.innerHTML = "此環境的內嵌框架不開放麥克風（" + (e.name || e.message) + "），這是平台限制。" +
+        "<br><b>請改用聽音調弦</b>：點上方弦鈕播放標準音對音。";
+      startBtn.disabled = false; startBtn.textContent = "開始調音";
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
