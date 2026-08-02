@@ -67,7 +67,7 @@
   .needle {
     position: absolute; top: -4px; bottom: 14px; width: 4px; border-radius: 2px;
     background: var(--accent); left: 50%; transform: translateX(-50%);
-    transition: left .12s linear, background .15s;
+    transition: left .18s cubic-bezier(.22,.61,.36,1), background .15s;
   }
   @media (prefers-reduced-motion: reduce) { .needle { transition: none; } }
   .scale-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
@@ -233,41 +233,65 @@
   }
 
   // ---- 顯示更新 ----
+  // 指針穩定性處理 (撥弦的音高本身會微幅飄動，以四層機制抑制抖動)：
+  //   1. 中位數濾波：剔除單次離群的偵測值
+  //   2. 死區：|音分| < 2 視為完全準確 (低於此值人耳分辨不出)
+  //   3. 自適應 EMA：越接近目標平滑越強，指針在中央附近穩定
+  //   4. 鎖定遲滯：進入 ±5 音分即釘在正中央，偏離超過 ±10 才解鎖
   const history = [];
+  const MEDIAN_N = 7;
+  const DEADBAND = 2;
+  const LOCK_IN = 5;
+  const LOCK_OUT = 10;
+  let emaCents = null;
   let inTuneFrames = 0;
+  let locked = false;
+
+  function resetSmoothing() {
+    history.length = 0; emaCents = null; inTuneFrames = 0; locked = false;
+  }
+
   function update(freq) {
     if (freq === null) {
       noteEl.textContent = "—"; noteEl.style.color = "";
-      statusEl.textContent = " "; centsEl.textContent = "請撥一根弦…";
+      statusEl.textContent = " "; centsEl.textContent = "請撥一根弦…";
       needleEl.style.left = "50%"; needleEl.style.background = "";
-      inTuneFrames = 0;
+      resetSmoothing();
       return;
     }
     history.push(freq);
-    if (history.length > 5) history.shift();
-    const f = [...history].sort((x, y) => x - y)[history.length >> 1]; // 中位數平滑
+    if (history.length > MEDIAN_N) history.shift();
+    const f = [...history].sort((x, y) => x - y)[history.length >> 1];
 
     // 目標弦：手動鎖定或自動取最接近 (以音分距離)
     const target = mode === "manual" ? lockedTarget
       : STRINGS.reduce((best, s) =>
           Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, STRINGS[0]);
 
-    const cents = 1200 * Math.log2(f / target.freq);
-    const shown = Math.max(-50, Math.min(50, cents));
+    const rawCents = 1200 * Math.log2(f / target.freq);
+    const dead = Math.abs(rawCents) < DEADBAND ? 0 : rawCents;
+    const alpha = Math.abs(dead) < 12 ? 0.10 : 0.35;   // 近目標慢、偏離大快
+    emaCents = emaCents === null ? dead : emaCents + alpha * (dead - emaCents);
+
+    if (!locked && Math.abs(emaCents) <= LOCK_IN) locked = true;
+    else if (locked && Math.abs(emaCents) > LOCK_OUT) locked = false;
+
+    const shown = locked ? 0 : Math.max(-50, Math.min(50, emaCents));
     needleEl.style.left = (50 + shown) + "%";
     noteEl.innerHTML = (target.label || target.note[0]) + "<sub>" + target.note + "</sub>";
-    centsEl.textContent = f.toFixed(1) + " Hz　" + (cents >= 0 ? "+" : "") + cents.toFixed(0) + " 音分";
+    const showCents = locked ? 0 : emaCents;
+    centsEl.textContent = f.toFixed(1) + " Hz　" +
+      (showCents >= 0 ? "+" : "") + showCents.toFixed(0) + " 音分";
 
-    const good = Math.abs(cents) <= 5;
+    const good = locked || Math.abs(emaCents) <= LOCK_IN;
     inTuneFrames = good ? inTuneFrames + 1 : 0;
-    const stable = inTuneFrames >= 6;
-    noteEl.style.color = good ? "var(--good)" : (Math.abs(cents) > 25 ? "var(--warn)" : "");
+    const stable = inTuneFrames >= 5;
+    noteEl.style.color = good ? "var(--good)" : (Math.abs(emaCents) > 25 ? "var(--warn)" : "");
     needleEl.style.background = good ? "var(--good)" : "";
     statusEl.textContent = stable ? "✓ 準了！" : good ? "就快準了，穩住" :
-      cents > 0 ? "太高 → 轉鬆一點" : "太低 → 轉緊一點";
+      emaCents > 0 ? "太高 → 轉鬆一點" : "太低 → 轉緊一點";
     statusEl.style.color = good ? "var(--good)" : "";
 
-    // 自動模式下，弦鈕亮綠表示這根調好了
     if (stable && mode === "auto") {
       const btn = stringBtns.find(b => b.dataset.n === target.note);
       if (btn) btn.classList.add("done");
@@ -287,7 +311,7 @@
       });
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 4096;
+      analyser.fftSize = 8192;   // 窗越長低頻越穩 (約 170ms)
       src.connect(analyser);
       const buf = new Float32Array(analyser.fftSize);
 
@@ -296,11 +320,16 @@
       startBtn.textContent = "調音中…（撥弦）";
       centsEl.textContent = "請撥一根弦…";
 
-      (function loop() {
-        analyser.getFloatTimeDomainData(buf);
-        update(detectPitch(buf, ctx.sampleRate));
+      // 節流至約每 60ms 偵測一次：相鄰幀的取樣高度重疊，全速重算只增雜訊與耗電
+      let lastRun = 0;
+      (function loop(ts) {
+        if (ts - lastRun >= 60) {
+          lastRun = ts;
+          analyser.getFloatTimeDomainData(buf);
+          update(detectPitch(buf, ctx.sampleRate));
+        }
         requestAnimationFrame(loop);
-      })();
+      })(0);
     } catch (e) {
       errEl.style.display = "block";
       errEl.innerHTML = "此環境的內嵌框架不開放麥克風（" + (e.name || e.message) + "），這是平台限制。" +
