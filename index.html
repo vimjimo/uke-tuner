@@ -3,34 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>烏克麗麗調音器</title>
+<title>樂器調音器</title>
 </head>
 <body>
 
 <style>
   :root {
-    --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #8f8a82;
-    --accent: #1e88c7; --good: #2e9e5b; --warn: #d98032;
+    --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #6f6a63;
+    --accent: #1e88c7; --good: #1f7a45; --warn: #d98032;
     --line: #e5e1da; --btn: #f4f1ec;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #7d8894;
+    :root { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #8a95a1;
             --accent: #4aa3d8; --good: #46b878; --warn: #e09550;
             --line: #2c343c; --btn: #242c34; }
   }
-  :root[data-theme="dark"] { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #7d8894;
+  :root[data-theme="dark"] { --bg: #14181c; --card: #1d2329; --ink: #e8e4dc; --muted: #8a95a1;
             --accent: #4aa3d8; --good: #46b878; --warn: #e09550;
             --line: #2c343c; --btn: #242c34; }
-  :root[data-theme="light"] { --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #8f8a82;
-            --accent: #1e88c7; --good: #2e9e5b; --warn: #d98032;
+  :root[data-theme="light"] { --bg: #faf9f7; --card: #ffffff; --ink: #3d3a35; --muted: #6f6a63;
+            --accent: #1e88c7; --good: #1f7a45; --warn: #d98032;
             --line: #e5e1da; --btn: #f4f1ec; }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: "Microsoft JhengHei", "Noto Sans TC", -apple-system, sans-serif;
     background: var(--bg); color: var(--ink);
-    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-    padding: 24px 16px 40px;
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px calc(40px + env(safe-area-inset-bottom));
   }
   main { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 18px; }
   h1 { font-size: 22px; letter-spacing: 3px; text-align: center; }
@@ -69,7 +69,10 @@
     background: var(--accent); left: 50%; transform: translateX(-50%);
     transition: left .18s cubic-bezier(.22,.61,.36,1), background .15s;
   }
-  @media (prefers-reduced-motion: reduce) { .needle { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .needle, .tine, .level-fill { transition: none; }
+    .tine.cur { transform: none; }
+  }
   .scale-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
   .cents-read { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 20px; }
 
@@ -109,11 +112,63 @@
     border: 1px solid var(--warn); color: var(--ink);
     border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.7;
   }
+  /* ---- 樂器選單 ---- */
+  .inst-bar { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .inst-bar select {
+    font-family: inherit; font-size: 16px; font-weight: 700; color: var(--ink);   /* <16px 時 iOS 聚焦會自動放大 */
+    background: var(--btn); border: 2px solid var(--line); border-radius: 12px; padding: 7px 12px;
+  }
+  .inst-bar select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- 簡譜數字 (高八度點在上方) ---- */
+  .jp { position: relative; display: inline-block; }
+  .jp .dots { position: absolute; left: 0; right: 0; top: -.48em; text-align: center;
+    font-size: .62em; letter-spacing: 0; line-height: 1; }
+  .note-name .jp .dots { top: -.42em; font-size: .3em; letter-spacing: -.05em; }
+  .note-name { padding-top: 14px; }
+
+  /* ---- 卡林巴琴鍵 ---- */
+  .kalimba { display: none; flex-direction: column; gap: 10px; }
+  .kalimba.on { display: flex; }
+  .kalimba .auto-btn {
+    align-self: center; font-family: inherit; font-size: 14px; font-weight: 800; color: var(--ink);
+    background: var(--btn); border: 2px solid var(--line); border-radius: 12px; padding: 7px 18px; cursor: pointer;
+  }
+  .kalimba .auto-btn.sel { border-color: var(--accent); color: var(--accent); }
+  .board {
+    display: flex; align-items: flex-start; justify-content: center; gap: 3px;
+    background: #6b4428; border-radius: 14px; padding: 14px 6px 12px;
+    box-shadow: inset 0 4px 10px rgba(0,0,0,.45);
+  }
+  .tine {
+    flex: 1; min-width: 0; font-family: inherit; cursor: pointer;
+    background: linear-gradient(180deg, #e2e2e2, #9e9e9e); color: #222;
+    border: 2px solid transparent; border-radius: 0 0 7px 7px;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding: 0 0 5px; line-height: 1.15; transition: transform .1s, box-shadow .1s;
+  }
+  .tine .num { font-size: 15px; font-weight: 800; padding-top: .55em; }
+  .tine .nm { font-size: 8.5px; font-weight: 600; opacity: .75; }
+  .tine.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .tine.cur { background: linear-gradient(180deg, #ffe680, #f2c94c); transform: translateY(3px); }
+  .tine.done { background: linear-gradient(180deg, #8fd6a8, #46b878); color: #10351f; }
+  .tine.done .num::after { content: "✓"; display: block; font-size: 10px; }   /* 不只靠顏色 */
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tine:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .strings.off { display: none; }
+
   footer { margin-top: 6px; font-size: 11px; color: var(--muted); text-align: center; }
 </style>
 
 <main>
-  <h1>烏克麗麗調音器<small>GCEA 標準調弦 · High-G</small></h1>
+  <h1><span id="title">烏克麗麗調音器</span><small id="subtitle">GCEA 標準調弦 · High-G</small></h1>
+
+  <label class="inst-bar">樂器
+    <select id="inst">
+      <option value="uke">烏克麗麗（GCEA）</option>
+      <option value="kalimba17">卡林巴琴 17 音（C 大調）</option>
+    </select>
+  </label>
 
   <div class="display">
     <div class="note-name" id="note">—</div>
@@ -134,29 +189,62 @@
     </div>
   </div>
 
-  <div class="strings" id="strings">
-    <button data-mode="auto" class="sel">自動<small>偵測弦</small></button>
-    <button data-f="392.00" data-n="G4">g<small>392 Hz·第4弦</small></button>
-    <button data-f="261.63" data-n="C4">C<small>262 Hz·第3弦</small></button>
-    <button data-f="329.63" data-n="E4">E<small>330 Hz·第2弦</small></button>
-    <button data-f="440.00" data-n="A4">A<small>440 Hz·第1弦</small></button>
+  <div class="strings" id="strings"></div>
+  <div class="kalimba" id="kalimba">
+    <button class="auto-btn sel" id="kAuto">自動偵測琴鍵</button>
+    <div class="board" id="board"></div>
   </div>
 
   <button class="start" id="start">開始調音</button>
-  <div class="err" id="err"></div>
-  <p class="hint"><b>聽音調弦</b>：點 g / C / E / A 弦鈕播放標準音，跟著對音。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>收音音量條沒反應 = 收不到聲音，請檢查「設定 → Safari → 麥克風」。<br>聲音只在你的裝置上處理，不會上傳。</p>
-  <footer>SD_Project 工具箱 · 自動偵測模式會鎖定最接近的弦</footer>
+  <div class="err" id="err" role="alert"></div>
+  <div class="sr-only" id="announce" role="status" aria-live="polite" aria-atomic="true"></div>
+  <p class="hint" id="hint"></p>
+  <footer>SD_Project 工具箱 · 自動偵測模式會鎖定最接近的音</footer>
 </main>
 
 <script>
 (() => {
-  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-  const STRINGS = [
-    { label: "g", note: "G4", freq: 392.00 },
-    { label: "C", note: "C4", freq: 261.63 },
-    { label: "E", note: "E4", freq: 329.63 },
-    { label: "A", note: "A4", freq: 440.00 },
-  ];
+  const COMMON_HINT = "收音音量條沒反應 = 收不到聲音，請檢查「設定 → Safari → 麥克風」。<br>聲音只在你的裝置上處理，不會上傳。";
+  // 樂器設定：fmin/fmax = 偵測範圍；hp/lp = 濾波器；fft = 分析窗長；median = 中位數濾波幀數
+  const INSTRUMENTS = {
+    uke: {
+      title: "烏克麗麗調音器", sub: "GCEA 標準調弦 · High-G", layout: "strings",
+      fmin: 130, fmax: 550, hp: 20, lp: 20000, fft: 8192, median: 7,
+      notes: [
+        { label: "g", note: "G4", freq: 392.00, desc: "第4弦" },
+        { label: "C", note: "C4", freq: 261.63, desc: "第3弦" },
+        { label: "E", note: "E4", freq: 329.63, desc: "第2弦" },
+        { label: "A", note: "A4", freq: 440.00, desc: "第1弦" },
+      ],
+      idle: "請撥一根弦…",
+      flat: "太低 → 轉緊一點", sharp: "太高 → 轉鬆一點",
+      hint: "<b>聽音調弦</b>：點 g / C / E / A 弦鈕播放標準音，跟著對音。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>",
+    },
+    kalimba17: {
+      title: "卡林巴琴調音器", sub: "17 音 · C 大調 · A4 = 440 Hz", layout: "kalimba",
+      // 卡林巴彈片撥動時有金屬撞擊聲與非諧波泛音 → 帶通 200–1600 Hz；音衰減快 → 較短分析窗
+      fmin: 200, fmax: 1500, hp: 200, lp: 1600, fft: 4096, median: 5, refine: true,
+      lockOut: 7,   // 指針置中的遲滯 (彈片音高很穩，不需要烏克麗麗那麼寬)
+      // 由左至右實體排列：中央最低 C4，左右交替往高音 (dots = 高八度點數)
+      notes: [
+        ["D6","2",2,1174.66,75], ["B5","7",1,987.77,85], ["G5","5",1,783.99,95], ["E5","3",1,659.25,105],
+        ["C5","1",1,523.25,115], ["A4","6",0,440.00,125], ["F4","4",0,349.23,135], ["D4","2",0,293.66,145],
+        ["C4","1",0,261.63,155], ["E4","3",0,329.63,145], ["G4","5",0,392.00,135], ["B4","7",0,493.88,125],
+        ["D5","2",1,587.33,115], ["F5","4",1,698.46,105], ["A5","6",1,880.00,95], ["C6","1",2,1046.50,85],
+        ["E6","3",2,1318.51,75],
+      ].map(([note, num, dots, freq, height]) => ({ note, num, dots, freq, height })),
+      idle: "請撥一個琴鍵…",
+      // 振動段 = 琴橋到琴鍵尖端。偏低 → 把琴鍵往琴橋推 (振動段變短、音變高)；偏高 → 往尖端拉
+      // 箭頭一律代表「敲的方向」(琴橋在上，與畫面相同)，避免小孩把「音低 ⬇」誤當敲擊方向
+      flat: "太低了：從琴鍵尖端往琴橋輕敲 ⬆（琴鍵變短）",
+      sharp: "太高了：從琴橋那頭往尖端輕敲 ⬇（琴鍵變長）",
+      far: "差很多：請先點畫面上你撥的那根琴鍵，鎖定後再調",
+      hint: "<b>拿琴方向</b>：琴橋（金屬橫條）在上、琴鍵尖端朝自己，跟畫面一樣。<br><b>聽音對音</b>：點琴鍵播放標準音，同時鎖定只調這一鍵（避免旁邊琴鍵共振干擾）。<br>按「自動偵測琴鍵」恢復自動。<br><b>麥克風調音</b>：按「開始調音」，一次撥一個琴鍵。<br>",
+    },
+  };
+  const jianpu = (num, dots) =>
+    `<span class="jp">${dots ? `<span class="dots">${"•".repeat(dots)}</span>` : ""}${num}</span>`;
+
   const $ = id => document.getElementById(id);
   const noteEl = $("note"), statusEl = $("status"), centsEl = $("cents"),
         needleEl = $("needle"), errEl = $("err"), startBtn = $("start"),
@@ -171,42 +259,121 @@
     ticks.appendChild(t);
   }
 
-  // 弦鈕：auto / 指定弦
   let mode = "auto", lockedTarget = null;
   let toneCtx = null;
+  let toneMuteUntil = 0;
+  let curTone = null;      // 目前播放中的參考音 { gain, oscs }，播新音/切樂器時先淡出
+  function stopTone() {
+    if (!curTone) return;
+    const t = toneCtx.currentTime, { gain, oscs } = curTone;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    oscs.forEach(o => { try { o.stop(t + 0.04); } catch (e) {} });
+    curTone = null;
+  }   // 播放標準音期間 (含餘音) 暫停偵測，避免麥克風收到喇叭聲而「假調準」
   function playTone(freq) {
     toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)();
     toneCtx.resume();
+    stopTone();
     const t0 = toneCtx.currentTime;
+    const kal = inst.layout === "kalimba";
+    const dur = kal ? 1.8 : 2.2;
     const gain = toneCtx.createGain();
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.2);
+    gain.gain.exponentialRampToValueAtTime(0.5, t0 + (kal ? 0.005 : 0.02));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     gain.connect(toneCtx.destination);
-    [[1, "triangle", 1], [2, "sine", 0.25]].forEach(([mult, type, vol]) => {
+    toneMuteUntil = performance.now() + dur * 1000 + 400;
+    // 卡林巴音色：正弦基頻 + 微弱、快速消失的非諧波泛音 (~5.4 倍) 模擬金屬彈片
+    const partials = kal ? [[1, "sine", 1, dur], [5.4, "sine", 0.12, 0.25]]
+                         : [[1, "triangle", 1, dur], [2, "sine", 0.25, dur]];
+    curTone = { gain, oscs: [] };
+    partials.forEach(([mult, type, vol, len]) => {
       const osc = toneCtx.createOscillator();
       osc.type = type; osc.frequency.value = freq * mult;
-      const g = toneCtx.createGain(); g.gain.value = vol;
+      const g = toneCtx.createGain();
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
       osc.connect(g); g.connect(gain);
-      osc.start(t0); osc.stop(t0 + 2.3);
+      osc.start(t0); osc.stop(t0 + dur + 0.1);
+      curTone.oscs.push(osc);
     });
   }
-  const stringBtns = [...document.querySelectorAll("#strings button")];
-  stringBtns.forEach(btn => btn.addEventListener("click", () => {
-    stringBtns.forEach(b => b.classList.remove("sel"));
-    btn.classList.add("sel");
-    if (btn.dataset.mode === "auto") { mode = "auto"; lockedTarget = null; }
-    else {
-      mode = "manual";
-      lockedTarget = { freq: +btn.dataset.f, note: btn.dataset.n, label: btn.textContent[0] };
-      playTone(lockedTarget.freq);
+
+  // ---- 依樂器建立按鈕 ----
+  let inst = null, noteBtns = [];      // noteBtns[i] 對應 inst.notes[i]
+  const stringsEl = $("strings"), kalimbaEl = $("kalimba"), boardEl = $("board"), kAuto = $("kAuto");
+  let autoBtn = null;
+
+  function selectAuto() {
+    mode = "auto"; lockedTarget = null;
+    noteBtns.forEach(b => { b.classList.remove("sel"); b.setAttribute("aria-pressed", "false"); });
+    autoBtn.classList.add("sel"); autoBtn.setAttribute("aria-pressed", "true");
+    resetSmoothing();
+  }
+  function selectNote(i) {
+    mode = "manual"; lockedTarget = inst.notes[i];
+    autoBtn.classList.remove("sel"); autoBtn.setAttribute("aria-pressed", "false");
+    noteBtns.forEach((b, j) => { b.classList.toggle("sel", j === i); b.setAttribute("aria-pressed", String(j === i)); });
+    resetSmoothing();
+    playTone(lockedTarget.freq);
+  }
+
+  function setInstrument(key) {
+    if (!INSTRUMENTS[key]) key = "uke";
+    // 停掉舊參考音；若原本在播放，保留 400ms 靜音期 (淡出、分析窗殘留、房間餘響)，沒在播就不延長
+    stopTone(); toneMuteUntil = Math.min(toneMuteUntil, performance.now() + 400);
+    inst = INSTRUMENTS[key];
+    try { localStorage.setItem("tuner.inst", key); } catch (e) {}
+    $("inst").value = key;
+    $("title").textContent = inst.title;
+    $("subtitle").textContent = inst.sub;
+    document.title = inst.title;
+    $("hint").innerHTML = inst.hint + COMMON_HINT;
+
+    stringsEl.innerHTML = ""; boardEl.innerHTML = "";
+    if (inst.layout === "strings") {
+      stringsEl.classList.remove("off"); kalimbaEl.classList.remove("on");
+      autoBtn = document.createElement("button");
+      autoBtn.innerHTML = "自動<small>偵測弦</small>";
+      stringsEl.appendChild(autoBtn);
+      noteBtns = inst.notes.map(n => {
+        const b = document.createElement("button");
+        b.innerHTML = `${n.label}<small>${Math.round(n.freq)} Hz·${n.desc}</small>`;
+        stringsEl.appendChild(b);
+        return b;
+      });
+    } else {
+      stringsEl.classList.add("off"); kalimbaEl.classList.add("on");
+      autoBtn = kAuto;
+      noteBtns = inst.notes.map(n => {
+        const b = document.createElement("button");
+        b.className = "tine";
+        b.style.height = n.height + "px";
+        b.dataset.label = `${n.num}${n.dots ? "（高" + n.dots + "個八度）" : ""} ${n.note}`;
+        b.setAttribute("aria-label", b.dataset.label);
+        b.innerHTML = `<span class="num">${jianpu(n.num, n.dots)}</span><span class="nm">${n.note}</span>`;
+        boardEl.appendChild(b);
+        return b;
+      });
     }
-  }));
+    autoBtn.onclick = selectAuto;
+    noteBtns.forEach((b, i) => b.onclick = () => selectNote(i));
+    selectAuto();
+    applyAudioConfig();
+    if (running) update(null);
+    else centsEl.textContent = "按下方按鈕開始";
+  }
+  $("inst").addEventListener("change", e => setInstrument(e.target.value));
 
   let lastRms = 0;   // 最近一次的輸入音量 (RMS)
 
   // ---- YIN 音高偵測 (CMNDF + 拋物線內插) ----
-  function detectPitch(buf, sr) {
+  // refine = true 時兩段式：YIN 粗估 f0 (決定八度)，再在 f0 附近找頻譜峰值求精確頻率。
+  // 卡林巴彈片的非諧波泛音 (~5.4–6.3 倍基頻) 會把 YIN 谷底拉偏約 80 音分、鄰鍵共振也會拉偏，
+  // 頻譜峰值不受這兩者影響。
+  function detectPitch(buf, sr, fmin = 130, fmax = 550, refine = false) {
     const n = buf.length;
     let rms = 0;
     for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
@@ -214,41 +381,104 @@
     lastRms = rms;                                 // 供輸入音量條顯示
     if (rms < 0.0025) return null;             // 低於此值視為無訊號 (iPad 麥克風增益較低，門檻放寬)
 
-    const tauMin = Math.floor(sr / 550);       // 上限 ~550Hz
-    const tauMax = Math.floor(sr / 130);       // 下限 ~130Hz
-    const half = n >> 1;
-    const d = new Float32Array(tauMax + 1);
-    for (let tau = tauMin; tau <= tauMax; tau++) {
-      let sum = 0;
-      for (let i = 0; i < half; i++) {
-        const diff = buf[i] - buf[i + tau];
-        sum += diff * diff;
+    function yin(x, lo, hi) {
+      const tauMin = Math.max(2, Math.floor(sr / hi));   // 頻率上限
+      const tauMax = Math.ceil(sr / lo);                  // 頻率下限
+      const half = x.length >> 1;
+      const d = new Float32Array(tauMax + 2);
+      // 差分函數從 tau=1 起算，累積平均正規化才符合標準 YIN
+      for (let tau = 1; tau <= tauMax + 1; tau++) {
+        let sum = 0;
+        for (let i = 0; i < half; i++) {
+          const diff = x[i] - x[i + tau];
+          sum += diff * diff;
+        }
+        d[tau] = sum;
       }
-      d[tau] = sum;
+      const cm = new Float32Array(tauMax + 2);
+      let acc = 0;
+      for (let tau = 1; tau <= tauMax + 1; tau++) {
+        acc += d[tau];
+        cm[tau] = d[tau] * tau / (acc || 1);
+      }
+      // 第一個低於門檻的谷
+      let tauEst = -1;
+      for (let tau = tauMin; tau <= tauMax; tau++) {
+        if (cm[tau] < 0.12 && cm[tau] <= cm[tau + 1]) {
+          while (tau + 1 <= tauMax && cm[tau + 1] < cm[tau]) tau++;   // 走到谷底
+          tauEst = tau; break;
+        }
+      }
+      if (tauEst < 0) {                          // 後備：沒有谷低於門檻 (例如撥擊雜訊)
+        let best = 1e9, bestTau = -1;
+        for (let tau = tauMin; tau <= tauMax; tau++) if (cm[tau] < best) { best = cm[tau]; bestTau = tau; }
+        if (best > 0.3) return null;             // 週期性太弱
+        tauEst = bestTau;                        // 烏克麗麗：維持原行為 (全域最小)
+        if (refine) {
+          // 卡林巴：取「接近全域最小」的第一個谷；全域最小常落在 2、3 倍週期 → 低八度
+          for (let tau = tauMin; tau < bestTau; tau++) {
+            if (cm[tau] <= best * 1.3 + 0.02 && cm[tau] <= cm[tau - 1] && cm[tau] <= cm[tau + 1]) { tauEst = tau; break; }
+          }
+        }
+      }
+      if (tauEst < 1) return null;
+      // 拋物線內插精修
+      const a = d[tauEst - 1], b = d[tauEst], c = d[tauEst + 1];
+      const denom = a - 2 * b + c;
+      const shift = denom ? 0.5 * (a - c) / denom : 0;
+      return sr / (tauEst + shift);
     }
-    // 累積平均正規化
-    const cm = new Float32Array(tauMax + 1);
-    let running = 0;
-    for (let tau = tauMin; tau <= tauMax; tau++) {
-      running += d[tau];
-      cm[tau] = d[tau] * (tau - tauMin + 1) / (running || 1);
+
+    // Hann 窗 DTFT 振幅：在指定頻率直接計算 (相量遞迴，免逐點 sin/cos)
+    function mag(y, f) {
+      const w = 2 * Math.PI * f / sr, c = Math.cos(w), sn = Math.sin(w);
+      let re = 0, im = 0, pr = 1, pi = 0;
+      for (let i = 0; i < y.length; i++) {
+        re += y[i] * pr; im -= y[i] * pi;
+        const t = pr * c - pi * sn; pi = pr * sn + pi * c; pr = t;
+      }
+      return re * re + im * im;
     }
-    // 第一個低於門檻的谷
-    let tauEst = -1;
-    for (let tau = tauMin + 1; tau < tauMax; tau++) {
-      if (cm[tau] < 0.12 && cm[tau] <= cm[tau + 1]) { tauEst = tau; break; }
+
+    const f0 = yin(buf, fmin, fmax);
+    if (!f0 || !refine) return f0;
+    // 第二段：YIN 只負責「哪個八度、大約多少」；精確頻率改找 f0 ±150 音分內的頻譜峰值。
+    // 共振的鄰鍵、彈片非諧波泛音都在別的頻率，不會像時域方法那樣把結果拉偏。
+    const y = new Float32Array(n);
+    for (let i = 0; i < n; i++) y[i] = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    // 在 fc ±150 音分內找頻譜峰值：每 5 音分粗掃，再以黃金分割細找到 <0.05 音分
+    function peakNear(fc) {
+      let bestC = 0, bestM = -1;
+      for (let c = -150; c <= 150; c += 5) {
+        const m = mag(y, fc * 2 ** (c / 1200));
+        if (m > bestM) { bestM = m; bestC = c; }
+      }
+      if (Math.abs(bestC) === 150) return { f: fc, m: bestM, edge: true };   // 範圍內沒有峰 (最大值在邊界)
+      let lo = bestC - 5, hi = bestC + 5;
+      const g = 0.618034;
+      let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
+      let m1 = mag(y, fc * 2 ** (x1 / 1200)), m2 = mag(y, fc * 2 ** (x2 / 1200));
+      while (hi - lo > 0.05) {
+        if (m1 > m2) { hi = x2; x2 = x1; m2 = m1; x1 = hi - g * (hi - lo); m1 = mag(y, fc * 2 ** (x1 / 1200)); }
+        else { lo = x1; x1 = x2; m1 = m2; x2 = lo + g * (hi - lo); m2 = mag(y, fc * 2 ** (x2 / 1200)); }
+      }
+      const f = fc * 2 ** ((lo + hi) / 2400);
+      return { f, m: mag(y, f), edge: false };
     }
-    if (tauEst < 0) {                          // 後備：全域最小值
-      let best = 1e9;
-      for (let tau = tauMin + 1; tau < tauMax; tau++)
-        if (cm[tau] < best) { best = cm[tau]; tauEst = tau; }
-      if (best > 0.3) return null;             // 週期性太弱
+    // 低八度保護：卡林巴基頻最強；若 2 或 3 倍頻的能量比 f0 強 10 倍以上，f0 多半是 YIN 被雜訊誤導的低八度
+    let p = peakNear(f0);
+    for (const k of [2, 3]) {
+      if (f0 * k > fmax * 1.1) break;
+      const q = peakNear(f0 * k);
+      // 倍頻要「是真的峰」且比 f0 附近的最大能量強 10 倍 (f0 附近沒峰時也一樣要求，不可無條件接管)
+      if (!q.edge && q.m > 10 * p.m) p = q;
     }
-    // 拋物線內插精修
-    const a = d[tauEst - 1], b = d[tauEst], c = d[tauEst + 1];
-    const denom = a - 2 * b + c;
-    const shift = denom ? 0.5 * (a - c) / denom : 0;
-    return sr / (tauEst + shift);
+    if (p.edge) return null;                   // 最後選到的仍不是峰：粗估不可信，寧可不顯示
+    // 峰值必須突出：與左右 4 個頻率格外相比 (取較低的一側，鄰鍵共振只會墊高單側) 至少高 10 dB。
+    // 純音在 Hann 窗 4 格外約低 40 dB；撥擊雜訊等寬頻聲兩側差不多 → 判為不可信
+    const bin = sr / n;
+    if (p.m < 10 * Math.min(mag(y, p.f - 4 * bin), mag(y, p.f + 4 * bin))) return null;
+    return p.f;
   }
 
   // ---- 顯示更新 ----
@@ -258,137 +488,264 @@
   //   3. 自適應 EMA：越接近目標平滑越強，指針在中央附近穩定
   //   4. 鎖定遲滯：進入 ±5 音分即釘在正中央，偏離超過 ±10 才解鎖
   const history = [];
-  const MEDIAN_N = 7;
   const DEADBAND = 2;
   const LOCK_IN = 5;
   const LOCK_OUT = 10;
   let emaCents = null;
+  let lastTIdx = -1;
   let inTuneFrames = 0;
   let locked = false;
 
+  // 螢幕閱讀器：只在「目標音 + 狀態」穩定 0.6 秒且有變化時朗讀，避免每 60ms 洗版
+  const announceEl = $("announce");
+  let annPending = "", annTimer = 0, annLast = "";
+  function announce(text) {
+    if (text === annPending) return;
+    annPending = text; clearTimeout(annTimer);
+    annTimer = setTimeout(() => { if (annPending !== annLast) announceEl.textContent = annLast = annPending; }, 600);
+  }
+
   function resetSmoothing() {
-    history.length = 0; emaCents = null; inTuneFrames = 0; locked = false;
+    history.length = 0; emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = -1;
   }
 
   function update(freq) {
     if (freq === null) {
       noteEl.textContent = "—"; noteEl.style.color = "";
-      statusEl.textContent = " "; centsEl.textContent = "請撥一根弦…";
+      statusEl.textContent = " "; statusEl.style.color = ""; centsEl.textContent = inst.idle;
+      noteBtns.forEach(b => b.classList.remove("cur"));
+      clearTimeout(annTimer); annPending = ""; annLast = "";   // 沒聲音了：取消排定中的過期朗讀；下次撥琴重新報
       needleEl.style.left = "50%"; needleEl.style.background = "";
       resetSmoothing();
       return;
     }
     history.push(freq);
-    if (history.length > MEDIAN_N) history.shift();
+    if (history.length > inst.median) history.shift();
+    if (history.length < 3) return;   // 起音前幾幀 (緩衝未填滿/撥擊瞬間) 不可靠，湊滿 3 個樣本才顯示
     const f = [...history].sort((x, y) => x - y)[history.length >> 1];
 
     // 目標弦：手動鎖定或自動取最接近 (以音分距離)
     const target = mode === "manual" ? lockedTarget
-      : STRINGS.reduce((best, s) =>
-          Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, STRINGS[0]);
+      : inst.notes.reduce((best, s) =>
+          Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, inst.notes[0]);
+    const tIdx = inst.notes.indexOf(target);
+    if (tIdx !== lastTIdx) { emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = tIdx; }   // 換音：重新累積「準了」
 
     const rawCents = 1200 * Math.log2(f / target.freq);
-    const dead = Math.abs(rawCents) < DEADBAND ? 0 : rawCents;
-    const alpha = Math.abs(dead) < 12 ? 0.10 : 0.35;   // 近目標慢、偏離大快
-    emaCents = emaCents === null ? dead : emaCents + alpha * (dead - emaCents);
 
-    if (!locked && Math.abs(emaCents) <= LOCK_IN) locked = true;
-    else if (locked && Math.abs(emaCents) > LOCK_OUT) locked = false;
+    // 卡林巴鎖定單鍵時彈到別的鍵：最接近的是另一鍵「且」偏差超過半音才判定，
+    // 否則照常顯示音分 (待調的琴鍵本身可能偏很多，仍需要方向提示)
+    const heard = mode === "manual" && inst.layout === "kalimba" ? inst.notes.reduce((best, s) =>
+      Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, inst.notes[0]) : target;
+    if (heard !== target && Math.abs(rawCents) > 100) {
+      noteEl.innerHTML = jianpu(target.num, target.dots) + "<sub>" + target.note + "</sub>";
+      noteEl.style.color = "var(--muted)";
+      statusEl.innerHTML = "聽到的是 " + jianpu(heard.num, heard.dots) + "（" + heard.note + "），請彈亮藍框的那一鍵";
+      statusEl.style.color = "var(--warn)";
+      centsEl.textContent = f.toFixed(1) + " Hz → 目標 " + target.freq.toFixed(1) + " Hz";
+      needleEl.style.left = (rawCents > 0 ? 100 : 0) + "%"; needleEl.style.background = "";
+      noteBtns.forEach((b, j) => b.classList.toggle("cur", inst.notes[j] === heard));
+      emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = -1;
+      announce("聽到的是 " + heard.note + "，不是鎖定的 " + target.note);
+      return;
+    }
+    const dead = Math.abs(rawCents) < DEADBAND ? 0 : rawCents;
+    // 新音/大跳動 (差 >50 音分) 直接跳到新值；否則近目標慢、偏離大快
+    const jump = emaCents === null ? Infinity : Math.abs(dead - emaCents);
+    const alpha = Math.abs(dead) < 12 && jump < 12 ? 0.10 : 0.35;
+    emaCents = jump > 50 ? dead : emaCents + alpha * (dead - emaCents);
+
+    // 判定一律用畫面上顯示的整數音分，文字與狀態才不會互相矛盾
+    const r = Math.round(emaCents);
+    if (!locked && Math.abs(r) <= LOCK_IN) locked = true;
+    else if (locked && Math.abs(r) > (inst.lockOut || LOCK_OUT)) locked = false;
 
     const shown = locked ? 0 : Math.max(-50, Math.min(50, emaCents));
     needleEl.style.left = (50 + shown) + "%";
-    noteEl.innerHTML = (target.label || target.note[0]) + "<sub>" + target.note + "</sub>";
-    const showCents = locked ? 0 : emaCents;
-    centsEl.textContent = f.toFixed(1) + " Hz　" +
-      (showCents >= 0 ? "+" : "") + showCents.toFixed(0) + " 音分";
+    noteEl.innerHTML = (target.num ? jianpu(target.num, target.dots) : target.label) +
+      "<sub>" + target.note + "</sub>";
+    const showCents = r;      // 文字顯示真實值；遲滯只讓指針固定置中，不影響「準了」判定
+    centsEl.textContent = f.toFixed(1) + " Hz → 目標 " + target.freq.toFixed(1) + " Hz　" +
+      (showCents >= 0 ? "+" : "") + showCents + " 音分";
+    noteBtns.forEach((b, j) => b.classList.toggle("cur", j === tIdx));
 
-    const good = locked || Math.abs(emaCents) <= LOCK_IN;
+    const good = Math.abs(r) <= LOCK_IN;         // 「準了」嚴格以 ±5 音分為準
     inTuneFrames = good ? inTuneFrames + 1 : 0;
     const stable = inTuneFrames >= 5;
     noteEl.style.color = good ? "var(--good)" : (Math.abs(emaCents) > 25 ? "var(--warn)" : "");
     needleEl.style.background = good ? "var(--good)" : "";
-    statusEl.textContent = stable ? "✓ 準了！" : good ? "就快準了，穩住" :
-      emaCents > 0 ? "太高 → 轉鬆一點" : "太低 → 轉緊一點";
+    statusEl.textContent = stable ? "✓ 準了！" : (good || locked) ? "就快準了，穩住" :
+      (mode === "auto" && inst.far && Math.abs(emaCents) > 40) ? inst.far :
+      emaCents > 0 ? inst.sharp : inst.flat;
     statusEl.style.color = good ? "var(--good)" : "";
 
-    if (stable && mode === "auto") {
-      const btn = stringBtns.find(b => b.dataset.n === target.note);
-      if (btn) btn.classList.add("done");
+    const btn = noteBtns[tIdx];
+    if (btn) {
+      const was = btn.classList.contains("done");
+      if (stable) btn.classList.add("done");
+      else if (Math.abs(r) > 15) btn.classList.remove("done");   // 敲過頭又走音：取消「已調好」
+      const now = btn.classList.contains("done");
+      if (was !== now && btn.dataset.label) btn.setAttribute("aria-label", btn.dataset.label + (now ? "，已調好" : ""));
     }
+    announce((target.num ? target.num + (target.dots ? "（高" + target.dots + "個八度）" : "") + " " : "") + target.note + "，" + statusEl.textContent);
   }
 
-  // ---- 啟動 ----
+  // ---- 啟動 / 停止 ----
+  // 同一顆按鈕切換；切到背景、音訊被系統中斷 (來電/鎖屏)、麥克風斷線時自動停止並釋放麥克風
   let running = false;
-  startBtn.addEventListener("click", async () => {
-    if (running) return;
+  let audio = null;     // { ctx, hp, lp, analyser, buf }
+  let session = null;   // { ctx, tracks, raf, timer }
+  let gen = 0;          // 每次 start/stop 遞增；start 在每個 await 後比對，過期就自行清理 (防權限視窗期間離頁)
+  function applyAudioConfig() {
+    if (!audio) return;
+    audio.hp.frequency.value = inst.hp;
+    audio.lp.frequency.value = Math.min(inst.lp, audio.ctx.sampleRate / 2 - 100);
+    audio.analyser.fftSize = inst.fft;
+    audio.buf = new Float32Array(inst.fft);
+  }
+
+  function stop(msg) {
+    gen++;
+    if (!session) {                            // 還在等權限：作廢這次啟動，恢復按鈕
+      if (startBtn.disabled) { startBtn.disabled = false; startBtn.textContent = "開始調音"; }
+      return;
+    }
+    const s = session; session = null; running = false; audio = null;
+    cancelAnimationFrame(s.raf); clearTimeout(s.timer);
+    s.tracks.forEach(t => { t.onended = null; t.stop(); });
+    s.ctx.onstatechange = null;
+    s.ctx.close().catch(() => {});
+    update(null);
+    centsEl.textContent = msg || "已停止。按下方按鈕重新開始";
+    announce(centsEl.textContent);
+    levelWrap.classList.remove("on");
+    startBtn.textContent = "開始調音"; startBtn.disabled = false;
+  }
+
+  async function start() {
     errEl.style.display = "none";
+    startBtn.disabled = true;
+    startBtn.textContent = "等待麥克風權限…";
+    const myGen = ++gen;
+    let ctx = null, stream = null;
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
       await ctx.resume();                      // iOS 需在手勢中喚醒
+      if (gen !== myGen) { ctx.close().catch(() => {}); return; }
       // 先試「純淨」模式 (關閉處理，音高最準)
-      let stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
+      if (gen !== myGen) {                     // 等權限期間已離頁/取消：立刻釋放麥克風
+        stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); return;
+      }
       const src = ctx.createMediaStreamSource(stream);
-      const an = ctx.createAnalyser();
-      const analyser = an;
-      analyser.fftSize = 8192;   // 窗越長低頻越穩 (約 170ms)
-      src.connect(analyser);
-      const buf = new Float32Array(analyser.fftSize);
+      // 訊號鏈：來源 → 高通 → 低通 → 分析器 (濾波頻率與分析窗依樂器設定)
+      const hp = ctx.createBiquadFilter(); hp.type = "highpass";
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass";
+      const analyser = ctx.createAnalyser();
+      hp.connect(lp); lp.connect(analyser);
+      src.connect(hp);
+      audio = { ctx, hp, lp, analyser, buf: null };
+      applyAudioConfig();
+
+      const track = stream.getAudioTracks()[0];
+      session = { ctx, tracks: [track], raf: 0, timer: 0 };
+      const lost = () => stop("麥克風中斷了（被其他 App 佔用或裝置拔除），請再按一次開始。");
+      track.onended = lost;
+      ctx.onstatechange = () => {
+        if (running && ctx.state !== "running")
+          stop("聲音被系統暫停了（來電、鎖屏或切換 App），請再按一次開始。");
+      };
 
       running = true;
-      startBtn.disabled = true;
-      startBtn.textContent = "調音中…（撥弦）";
-      centsEl.textContent = "請撥一根弦…";
+      startBtn.disabled = false;
+      startBtn.textContent = "■ 停止調音";
+      update(null);
       levelWrap.classList.add("on");
 
       // 診斷：顯示取樣率與音訊來源名稱 (iPad/iPhone 差異排查用)
-      const track = stream.getAudioTracks()[0];
       levelHint.textContent = `${Math.round(ctx.sampleRate/1000)}kHz · ${track?.label || "麥克風"}`;
       levelHint.style.color = "var(--muted)";
 
-      // 若 3 秒內幾乎收不到訊號，自動改用「自動增益」模式重試一次
-      let peakSeen = 0, agcTried = false;
-      setTimeout(async () => {
-        if (peakSeen > 0.004 || agcTried) return;
-        agcTried = true;
+      // 若 5 秒內從未偵測到音高、且音量一直很小，改用「自動增益」模式重試一次
+      // (只看「有沒有偵測成功」；安靜房間底噪約 -60 dBFS，單看音量會在使用者還沒撥琴時就誤觸)
+      let peakSeen = 0, everDetected = false;
+      const mySession = session;
+      session.timer = setTimeout(async () => {
+        if (everDetected || peakSeen > 0.004) return;
         levelHint.textContent = "訊號微弱，改用自動增益模式重試…";
         levelHint.style.color = "var(--warn)";
         try {
           const s2 = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true }
           });
-          track.stop();
-          const src2 = ctx.createMediaStreamSource(s2);
-          src2.connect(an);
+          const t2 = s2.getAudioTracks()[0];
+          // 等待期間已停止、或已經收到琴聲：不需要 AGC，丟掉新軌
+          if (session !== mySession || everDetected || peakSeen > 0.004) {
+            t2.stop();
+            if (session === mySession) { levelHint.textContent = "收音正常"; levelHint.style.color = "var(--muted)"; }
+            return;
+          }
+          track.onended = null; track.stop();
+          mySession.tracks = [t2]; t2.onended = lost;
+          ctx.createMediaStreamSource(s2).connect(hp);
           levelHint.textContent = "已切換為自動增益模式";
         } catch (e2) {
-          levelHint.textContent = "收不到聲音：請確認已允許麥克風，且未被其他 App 佔用。";
+          if (session === mySession)
+            levelHint.textContent = "收不到聲音：請確認已允許麥克風，且未被其他 App 佔用。";
         }
-      }, 3000);
+      }, 5000);
 
       // 節流至約每 60ms 偵測一次：相鄰幀的取樣高度重疊，全速重算只增雜訊與耗電
-      let lastRun = 0;
+      let lastRun = 0, muted = false;
       (function loop(ts) {
+        if (session !== mySession) return;
         if (ts - lastRun >= 60) {
           lastRun = ts;
-          analyser.getFloatTimeDomainData(buf);
-          update(detectPitch(buf, ctx.sampleRate));
+          analyser.getFloatTimeDomainData(audio.buf);
+          const f = detectPitch(audio.buf, ctx.sampleRate, inst.fmin, inst.fmax, inst.refine);
+          if (performance.now() < toneMuteUntil) {        // 正在播標準音：不判定
+            if (!muted) { update(null); muted = true; }
+            centsEl.textContent = "🔊 播放標準音中…聽完再撥";
+          } else {
+            if (muted) { update(null); muted = false; }   // 清掉播放前的平滑狀態
+            update(f);
+            if (f) everDetected = true;
+            if (lastRms > peakSeen) peakSeen = lastRms;   // 標準音的喇叭聲不算進 AGC 判斷
+          }
           // 音量條：RMS 以對數縮放，弱訊號也看得出動靜
-          if (lastRms > peakSeen) peakSeen = lastRms;
           const pct = Math.min(100, Math.max(0, (Math.log10(lastRms + 1e-6) + 3.2) / 2.6 * 100));
           levelFill.style.width = pct.toFixed(0) + "%";
           levelFill.style.background = lastRms < 0.0025 ? "var(--line)" : "var(--good)";
         }
-        requestAnimationFrame(loop);
+        mySession.raf = requestAnimationFrame(loop);
       })(0);
     } catch (e) {
+      if (stream) stream.getTracks().forEach(t => t.stop());   // 拿到麥克風後才出錯也要釋放
+      if (ctx) ctx.close().catch(() => {});
+      if (gen !== myGen) return;               // 已被取消，不顯示錯誤
+      audio = null; session = null; running = false;
       errEl.style.display = "block";
-      errEl.innerHTML = "此環境的內嵌框架不開放麥克風（" + (e.name || e.message) + "），這是平台限制。" +
-        "<br><b>請改用聽音調弦</b>：點上方弦鈕播放標準音對音。";
+      errEl.innerHTML = "無法使用麥克風（" + (e.name || e.message) + "）：可能未允許權限，或此內嵌環境不開放。" +
+        "<br><b>請改用聽音對音</b>：點上方按鈕播放標準音對音。";
       startBtn.disabled = false; startBtn.textContent = "開始調音";
     }
+  }
+
+  startBtn.addEventListener("click", () => running ? stop() : start());
+  // 離開頁面就關麥克風 (隱私、省電)；回來時需再按一次開始 (iOS 要求手勢)
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    if (running) stop("已暫停：離開頁面時會關閉麥克風，請再按一次開始。");
+    else stop();                               // 也作廢「等權限中」的啟動
   });
+  window.addEventListener("pagehide", () => stop());
+
+  // 初始樂器：網址 ?i=kalimba17 > 上次選擇 > 烏克麗麗
+  let initKey = new URLSearchParams(location.search).get("i");
+  if (!INSTRUMENTS[initKey]) { try { initKey = localStorage.getItem("tuner.inst"); } catch (e) { initKey = null; } }
+  setInstrument(initKey);
 })();
 </script>
 
