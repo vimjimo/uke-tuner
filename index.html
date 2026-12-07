@@ -165,7 +165,8 @@
 
   <label class="inst-bar">樂器
     <select id="inst">
-      <option value="uke">烏克麗麗（GCEA）</option>
+      <option value="uke">烏克麗麗（GCEA · High-G）</option>
+      <option value="ukeLowG">烏克麗麗（GCEA · Low-G）</option>
       <option value="kalimba17">卡林巴琴 17 音（C 大調）</option>
     </select>
   </label>
@@ -204,12 +205,14 @@
 
 <script>
 (() => {
+  const UKE_TIPS = "<b>不確定往哪轉？</b>先轉一點點，看音分有沒有靠近 0；變遠就反方向。<br>" +
+    "<b>新弦</b>會一直伸展跑音，四弦調完再從頭巡一輪。<br>";
   const COMMON_HINT = "收音音量條沒反應 = 收不到聲音，請檢查「設定 → Safari → 麥克風」。<br>聲音只在你的裝置上處理，不會上傳。";
   // 樂器設定：fmin/fmax = 偵測範圍；hp/lp = 濾波器；fft = 分析窗長；median = 中位數濾波幀數
   const INSTRUMENTS = {
     uke: {
       title: "烏克麗麗調音器", sub: "GCEA 標準調弦 · High-G", layout: "strings",
-      fmin: 130, fmax: 550, hp: 20, lp: 20000, fft: 8192, median: 7,
+      fmin: 130, fmax: 550, hp: 20, lp: 20000, fft: 8192, median: 7, refine: true,
       notes: [
         { label: "g", note: "G4", freq: 392.00, desc: "第4弦" },
         { label: "C", note: "C4", freq: 261.63, desc: "第3弦" },
@@ -217,13 +220,32 @@
         { label: "A", note: "A4", freq: 440.00, desc: "第1弦" },
       ],
       idle: "請撥一根弦…",
-      flat: "太低 → 轉緊一點", sharp: "太高 → 轉鬆一點",
-      hint: "<b>聽音調弦</b>：點 g / C / E / A 弦鈕播放標準音，跟著對音。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>",
+      flat: "太低 → 轉緊一點", sharp: "太高 → 先鬆到略低，再轉緊回來",
+      far: "差很多：請先點你在調的那根弦鎖定，再慢慢轉",
+      farCents: 100,   // 相鄰弦最近相差 200 音分，取中點；新弦偏 50–100 音分仍直接給轉緊/轉鬆方向
+      stickyCents: 150, // 聲音持續時 (邊撥邊轉) 目標弦不換，除非偏離超過此值；防止轉過頭跨到鄰弦而給出反方向指示
+      hint: "<b>聽音調弦</b>：點 g / C / E / A 弦鈕播放標準音，跟著對音。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>" + UKE_TIPS,
+    },
+    ukeLowG: {
+      title: "烏克麗麗調音器", sub: "GCEA 標準調弦 · Low-G（第 4 弦低八度）", layout: "strings",
+      fmin: 130, fmax: 550, hp: 20, lp: 20000, fft: 8192, median: 7, refine: true,
+      notes: [
+        { label: "G", note: "G3", freq: 196.00, desc: "第4弦" },
+        { label: "C", note: "C4", freq: 261.63, desc: "第3弦" },
+        { label: "E", note: "E4", freq: 329.63, desc: "第2弦" },
+        { label: "A", note: "A4", freq: 440.00, desc: "第1弦" },
+      ],
+      idle: "請撥一根弦…",
+      flat: "太低 → 轉緊一點", sharp: "太高 → 先鬆到略低，再轉緊回來",
+      far: "差很多：請先點你在調的那根弦鎖定，再慢慢轉",
+      farCents: 100,   // 相鄰弦最近相差 200 音分，取中點；新弦偏 50–100 音分仍直接給轉緊/轉鬆方向
+      stickyCents: 150, // 聲音持續時 (邊撥邊轉) 目標弦不換，除非偏離超過此值；防止轉過頭跨到鄰弦而給出反方向指示
+      hint: "<b>聽音調弦</b>：點 G / C / E / A 弦鈕播放標準音，跟著對音（第 4 弦 G 比 High-G 低一個八度）。<br><b>麥克風調弦</b>：按「開始調音」（部分內嵌環境不支援）。<br>" + UKE_TIPS,
     },
     kalimba17: {
       title: "卡林巴琴調音器", sub: "17 音 · C 大調 · A4 = 440 Hz", layout: "kalimba",
       // 卡林巴彈片撥動時有金屬撞擊聲與非諧波泛音 → 帶通 200–1600 Hz；音衰減快 → 較短分析窗
-      fmin: 200, fmax: 1500, hp: 200, lp: 1600, fft: 4096, median: 5, refine: true,
+      fmin: 200, fmax: 1500, hp: 200, lp: 1600, fft: 4096, median: 5, refine: true, octaveGuard: true,
       lockOut: 7,   // 指針置中的遲滯 (彈片音高很穩，不需要烏克麗麗那麼寬)
       // 由左至右實體排列：中央最低 C4，左右交替往高音 (dots = 高八度點數)
       notes: [
@@ -326,6 +348,13 @@
     stopTone(); toneMuteUntil = Math.min(toneMuteUntil, performance.now() + 400);
     inst = INSTRUMENTS[key];
     try { localStorage.setItem("tuner.inst", key); } catch (e) {}
+    // 網址帶 ?i= 時同步更新，否則重新整理會被舊參數蓋回去
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has("i") && u.searchParams.get("i") !== key) {
+        u.searchParams.set("i", key); window.history.replaceState(null, "", u);
+      }
+    } catch (e) {}
     $("inst").value = key;
     $("title").textContent = inst.title;
     $("subtitle").textContent = inst.sub;
@@ -373,7 +402,7 @@
   // refine = true 時兩段式：YIN 粗估 f0 (決定八度)，再在 f0 附近找頻譜峰值求精確頻率。
   // 卡林巴彈片的非諧波泛音 (~5.4–6.3 倍基頻) 會把 YIN 谷底拉偏約 80 音分、鄰鍵共振也會拉偏，
   // 頻譜峰值不受這兩者影響。
-  function detectPitch(buf, sr, fmin = 130, fmax = 550, refine = false) {
+  function detectPitch(buf, sr, fmin = 130, fmax = 550, refine = false, octaveGuard = false) {
     const n = buf.length;
     let rms = 0;
     for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
@@ -413,9 +442,10 @@
         let best = 1e9, bestTau = -1;
         for (let tau = tauMin; tau <= tauMax; tau++) if (cm[tau] < best) { best = cm[tau]; bestTau = tau; }
         if (best > 0.3) return null;             // 週期性太弱
-        tauEst = bestTau;                        // 烏克麗麗：維持原行為 (全域最小)
+        tauEst = bestTau;                        // 未啟用 refine：維持原行為 (全域最小)
         if (refine) {
-          // 卡林巴：取「接近全域最小」的第一個谷；全域最小常落在 2、3 倍週期 → 低八度
+          // 啟用 refine (烏克/卡林巴)：取「接近全域最小」的第一個谷；全域最小常落在 2、3 倍週期 → 低八度
+          // (實測對烏克有益：關掉時不顯示的幀從 68 增為 93/600，高八度錯誤數不變)
           for (let tau = tauMin; tau < bestTau; tau++) {
             if (cm[tau] <= best * 1.3 + 0.02 && cm[tau] <= cm[tau - 1] && cm[tau] <= cm[tau + 1]) { tauEst = tau; break; }
           }
@@ -446,15 +476,16 @@
     // 共振的鄰鍵、彈片非諧波泛音都在別的頻率，不會像時域方法那樣把結果拉偏。
     const y = new Float32Array(n);
     for (let i = 0; i < n; i++) y[i] = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
-    // 在 fc ±150 音分內找頻譜峰值：每 5 音分粗掃，再以黃金分割細找到 <0.05 音分
+    // 在 fc ±150 音分內找頻譜峰值：每 10 音分粗掃 (Hann 主瓣在 C4/8192 點約 ±77 音分，10 音分足以定位)，
+    // 再以黃金分割細找到 <0.05 音分。YIN 粗估誤差實測最大約 86 音分，±150 足夠
     function peakNear(fc) {
       let bestC = 0, bestM = -1;
-      for (let c = -150; c <= 150; c += 5) {
+      for (let c = -150; c <= 150; c += 10) {
         const m = mag(y, fc * 2 ** (c / 1200));
         if (m > bestM) { bestM = m; bestC = c; }
       }
       if (Math.abs(bestC) === 150) return { f: fc, m: bestM, edge: true };   // 範圍內沒有峰 (最大值在邊界)
-      let lo = bestC - 5, hi = bestC + 5;
+      let lo = bestC - 10, hi = bestC + 10;
       const g = 0.618034;
       let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
       let m1 = mag(y, fc * 2 ** (x1 / 1200)), m2 = mag(y, fc * 2 ** (x2 / 1200));
@@ -467,7 +498,7 @@
     }
     // 低八度保護：卡林巴基頻最強；若 2 或 3 倍頻的能量比 f0 強 10 倍以上，f0 多半是 YIN 被雜訊誤導的低八度
     let p = peakNear(f0);
-    for (const k of [2, 3]) {
+    for (const k of octaveGuard ? [2, 3] : []) {   // 只用於基頻主導的樂器 (卡林巴)；烏克的 C 弦基頻常比二倍頻弱
       if (f0 * k > fmax * 1.1) break;
       const q = peakNear(f0 * k);
       // 倍頻要「是真的峰」且比 f0 附近的最大能量強 10 倍 (f0 附近沒峰時也一樣要求，不可無條件接管)
@@ -478,7 +509,24 @@
     // 純音在 Hann 窗 4 格外約低 40 dB；撥擊雜訊等寬頻聲兩側差不多 → 判為不可信
     const bin = sr / n;
     if (p.m < 10 * Math.min(mag(y, p.f - 4 * bin), mag(y, p.f + 4 * bin))) return null;
+    // 峰值也要佔總能量一定比例：純弦波的 3·|X|²/(E·n) ≈ 該成分能量佔比。實測正確樣本 ≥1.2%，
+    // 雜訊誤導 (YIN 落在沒有聲音的頻率、只撿到雜訊小峰) 約 1e-6 → 門檻 0.1%，兩邊各留 10 倍以上餘裕
+    let E = 0;
+    for (let i = 0; i < n; i++) E += y[i] * y[i];
+    if (3 * p.m / (E * n) < 1e-3) return null;
     return p.f;
+  }
+
+  // ---- 自動模式選目標 (純函式，test.js 直接測) ----
+  // 取音分距離最近的音；若 stickyCents 有值且聲音沒斷 (lastIdx >= 0)，偏離上一個目標不超過 stickyCents 就沿用。
+  // held = 最近的是別根，但因聲音持續而沿用原弦 (例如 G 轉過頭靠近 A)：確定是哪根弦，可直接給方向
+  function pickTarget(f, notes, lastIdx, stickyCents) {
+    const near = notes.reduce((best, s) =>
+      Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, notes[0]);
+    if (stickyCents && lastIdx >= 0 && notes[lastIdx] !== near && notes[lastIdx].freq !== near.freq &&
+        Math.abs(1200 * Math.log2(f / notes[lastIdx].freq)) <= stickyCents)
+      return { target: notes[lastIdx], held: true };
+    return { target: near, held: false };
   }
 
   // ---- 顯示更新 ----
@@ -487,7 +535,7 @@
   //   2. 死區：|音分| < 2 視為完全準確 (低於此值人耳分辨不出)
   //   3. 自適應 EMA：越接近目標平滑越強，指針在中央附近穩定
   //   4. 鎖定遲滯：進入 ±5 音分即釘在正中央，偏離超過 ±10 才解鎖
-  const history = [];
+  const pitchHist = [];
   const DEADBAND = 2;
   const LOCK_IN = 5;
   const LOCK_OUT = 10;
@@ -506,10 +554,16 @@
   }
 
   function resetSmoothing() {
-    history.length = 0; emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = -1;
+    pitchHist.length = 0; emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = -1;
   }
 
-  function update(freq) {
+  // soft = 來自偵測迴圈的 null：偵測器在持續的弦音中也會偶發回傳 null (峰值檢查拒絕等)，
+  // 連續 NULL_FRAMES 幀才當作斷音並重設 (否則 sticky 目標會被單一漏判清掉)。明確的重設 (停止/切樂器/播參考音) 立即生效
+  const NULL_FRAMES = 3;
+  let nullStreak = 0;
+  function update(freq, soft = false) {
+    if (freq === null && soft && ++nullStreak < NULL_FRAMES) return;
+    nullStreak = 0;   // 有效音高、明確重設、或 soft null 已成立：都從頭計算
     if (freq === null) {
       noteEl.textContent = "—"; noteEl.style.color = "";
       statusEl.textContent = " "; statusEl.style.color = ""; centsEl.textContent = inst.idle;
@@ -519,15 +573,13 @@
       resetSmoothing();
       return;
     }
-    history.push(freq);
-    if (history.length > inst.median) history.shift();
-    if (history.length < 3) return;   // 起音前幾幀 (緩衝未填滿/撥擊瞬間) 不可靠，湊滿 3 個樣本才顯示
-    const f = [...history].sort((x, y) => x - y)[history.length >> 1];
+    pitchHist.push(freq);
+    if (pitchHist.length > inst.median) pitchHist.shift();
+    if (pitchHist.length < 3) return;   // 起音前幾幀 (緩衝未填滿/撥擊瞬間) 不可靠，湊滿 3 個樣本才顯示
+    const f = [...pitchHist].sort((x, y) => x - y)[pitchHist.length >> 1];
 
-    // 目標弦：手動鎖定或自動取最接近 (以音分距離)
-    const target = mode === "manual" ? lockedTarget
-      : inst.notes.reduce((best, s) =>
-          Math.abs(Math.log2(f / s.freq)) < Math.abs(Math.log2(f / best.freq)) ? s : best, inst.notes[0]);
+    const { target, held } = mode === "manual" ? { target: lockedTarget, held: false }
+      : pickTarget(f, inst.notes, lastTIdx, inst.stickyCents);
     const tIdx = inst.notes.indexOf(target);
     if (tIdx !== lastTIdx) { emaCents = null; inTuneFrames = 0; locked = false; lastTIdx = tIdx; }   // 換音：重新累積「準了」
 
@@ -575,7 +627,7 @@
     noteEl.style.color = good ? "var(--good)" : (Math.abs(emaCents) > 25 ? "var(--warn)" : "");
     needleEl.style.background = good ? "var(--good)" : "";
     statusEl.textContent = stable ? "✓ 準了！" : (good || locked) ? "就快準了，穩住" :
-      (mode === "auto" && inst.far && Math.abs(emaCents) > 40) ? inst.far :
+      (mode === "auto" && !held && inst.far && Math.abs(emaCents) > (inst.farCents || 40)) ? inst.far :
       emaCents > 0 ? inst.sharp : inst.flat;
     statusEl.style.color = good ? "var(--good)" : "";
 
@@ -704,13 +756,13 @@
         if (ts - lastRun >= 60) {
           lastRun = ts;
           analyser.getFloatTimeDomainData(audio.buf);
-          const f = detectPitch(audio.buf, ctx.sampleRate, inst.fmin, inst.fmax, inst.refine);
+          const f = detectPitch(audio.buf, ctx.sampleRate, inst.fmin, inst.fmax, inst.refine, inst.octaveGuard);
           if (performance.now() < toneMuteUntil) {        // 正在播標準音：不判定
             if (!muted) { update(null); muted = true; }
             centsEl.textContent = "🔊 播放標準音中…聽完再撥";
           } else {
             if (muted) { update(null); muted = false; }   // 清掉播放前的平滑狀態
-            update(f);
+            update(f, true);
             if (f) everDetected = true;
             if (lastRms > peakSeen) peakSeen = lastRms;   // 標準音的喇叭聲不算進 AGC 判斷
           }
